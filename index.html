@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#09070d" />
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="Clipsou Music : le serveur se réveille, le site s’ouvre dans un instant." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https: http:; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <title>Clipsou Music — Réveil du serveur</title>
+    <style>
+      /* Page de chargement de Clipsou Music (site statique externe : GitHub Pages ou CDN de Render).
+         Elle montre un écran de chargement pendant que le serveur gratuit se réveille, puis
+         redirige vers le site dès que /api/health répond. Si le site répond tout de suite,
+         la redirection est immédiate.
+         Le marqueur d'adresse du site est remplacé au build par wake/build.js.
+         Les couleurs reprennent les variables :root de src/styles.css. */
+      @font-face {
+        font-family: 'Outfit Variable';
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url('fonts/outfit-latin-wght-normal.woff2') format('woff2-variations');
+      }
+
+      @font-face {
+        font-family: 'Manrope Variable';
+        font-style: normal;
+        font-display: swap;
+        font-weight: 200 800;
+        src: url('fonts/manrope-latin-wght-normal.woff2') format('woff2-variations');
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: #08060c;
+      }
+
+      .wake {
+        position: relative;
+        display: flex;
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 32px 24px;
+        background:
+          radial-gradient(56% 46% at 50% 42%, rgba(168, 32, 251, 0.2), transparent 72%),
+          radial-gradient(44% 36% at 50% 70%, rgba(108, 60, 255, 0.13), transparent 75%),
+          #08060c;
+        color: #f7f4fb;
+        text-align: center;
+        font-family: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wake *,
+      .wake *::before,
+      .wake *::after {
+        box-sizing: border-box;
+      }
+
+      .wake [hidden] {
+        display: none !important;
+      }
+
+      /* Halos violets flous en arrière-plan. */
+      .wake::before,
+      .wake::after {
+        content: '';
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(70px);
+        pointer-events: none;
+        animation: wake-float 16s ease-in-out infinite alternate;
+      }
+
+      .wake::before {
+        top: 6%;
+        left: 50%;
+        width: 360px;
+        height: 360px;
+        margin-left: -320px;
+        background: rgba(168, 32, 251, 0.34);
+      }
+
+      .wake::after {
+        bottom: 4%;
+        left: 50%;
+        width: 300px;
+        height: 300px;
+        margin-left: 10px;
+        background: rgba(108, 60, 255, 0.26);
+        animation-delay: -7s;
+        animation-direction: alternate-reverse;
+      }
+
+      /* margin: auto centre le bloc et reste défilable si l'écran est très bas. */
+      .wake-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        max-width: 460px;
+        margin: auto;
+        animation: wake-in 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+      }
+
+      .wake-logo {
+        position: relative;
+        display: inline-flex;
+        width: 104px;
+        height: 104px;
+        margin-bottom: 24px;
+      }
+
+      .wake-logo img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        filter: drop-shadow(0 18px 40px rgba(168, 32, 251, 0.45));
+      }
+
+      /* Anneaux qui s'élargissent autour du logo. */
+      .wake-logo::before,
+      .wake-logo::after {
+        content: '';
+        position: absolute;
+        inset: -16px;
+        border: 1px solid rgba(197, 108, 255, 0.4);
+        border-radius: 50%;
+        pointer-events: none;
+        animation: wake-ring 2.8s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+      }
+
+      .wake-logo::after {
+        border-color: rgba(168, 32, 251, 0.3);
+        animation-delay: 1.4s;
+      }
+
+      .wake-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 22px;
+      }
+
+      .wake-name {
+        color: #f7f4fb;
+        font-family: 'Outfit Variable', 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: clamp(2.6rem, 9vw, 3.2rem);
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 0.95;
+      }
+
+      .wake-sub {
+        margin-right: -0.42em;
+        color: #c56cff;
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.42em;
+        line-height: 1;
+        text-transform: uppercase;
+      }
+
+      .wake-eq {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 5px;
+        height: 30px;
+        margin-bottom: 20px;
+      }
+
+      .wake-eq i {
+        display: block;
+        width: 4px;
+        height: var(--bar-h, 55%);
+        border-radius: 999px;
+        background: linear-gradient(to top, #a820fb, #e2b3ff);
+        transform-origin: bottom;
+        animation: wake-eq var(--bar-d, 0.95s) ease-in-out infinite;
+        animation-delay: var(--bar-delay, 0s);
+      }
+
+      .wake-eq i:nth-child(2) {
+        --bar-h: 95%;
+        --bar-d: 0.85s;
+        --bar-delay: -0.32s;
+      }
+
+      .wake-eq i:nth-child(3) {
+        --bar-h: 70%;
+        --bar-d: 1.05s;
+        --bar-delay: -0.58s;
+      }
+
+      .wake-eq i:nth-child(4) {
+        --bar-h: 85%;
+        --bar-d: 0.9s;
+        --bar-delay: -0.2s;
+      }
+
+      .wake-eq i:nth-child(5) {
+        --bar-h: 50%;
+        --bar-d: 1s;
+        --bar-delay: -0.45s;
+      }
+
+      .wake-title {
+        margin: 0 0 8px;
+        color: #f7f4fb;
+        font-family: 'Outfit Variable', 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 1.32rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+      }
+
+      .wake-text {
+        max-width: 360px;
+        margin: 0;
+        color: #c9c0d5;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        text-wrap: balance;
+      }
+
+      .wake-elapsed {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 58px;
+        height: 28px;
+        margin: 16px 0 0;
+        padding: 0 12px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        color: #978ca6;
+        font-size: 0.78rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.02em;
+      }
+
+      .wake-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 22px;
+      }
+
+      .wake-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 42px;
+        padding: 0 20px;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 999px;
+        background: #1a1424;
+        color: #f7f4fb;
+        font-family: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 0.87rem;
+        font-weight: 700;
+        line-height: 1;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.18s, border-color 0.18s, transform 0.18s;
+      }
+
+      .wake-btn:hover {
+        border-color: rgba(168, 32, 251, 0.42);
+        background: #251c32;
+      }
+
+      .wake-btn-primary {
+        border-color: transparent;
+        background: #a820fb;
+        color: #fff;
+      }
+
+      .wake-btn-primary:hover {
+        background: #bd55ff;
+        transform: translateY(-1px);
+      }
+
+      .wake-btn:focus-visible,
+      .wake-noscript a:focus-visible {
+        outline: 2px solid #bd55ff;
+        outline-offset: 2px;
+      }
+
+      .wake-noscript {
+        margin-top: 18px;
+      }
+
+      .wake-noscript a {
+        color: #c56cff;
+        font-weight: 700;
+      }
+
+      @keyframes wake-in {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      @keyframes wake-float {
+        from {
+          transform: translate3d(-14px, -12px, 0) scale(0.95);
+        }
+        to {
+          transform: translate3d(16px, 14px, 0) scale(1.07);
+        }
+      }
+
+      @keyframes wake-ring {
+        0% {
+          opacity: 0.85;
+          transform: scale(0.86);
+        }
+        70%,
+        100% {
+          opacity: 0;
+          transform: scale(1.34);
+        }
+      }
+
+      @keyframes wake-eq {
+        0%,
+        100% {
+          transform: scaleY(0.35);
+        }
+        50% {
+          transform: scaleY(1);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .wake,
+        .wake *,
+        .wake *::before,
+        .wake *::after {
+          animation: none !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wake" id="wake" role="status" aria-live="polite">
+      <div class="wake-inner">
+        <span class="wake-logo" aria-hidden="true">
+          <img src="logo.png" alt="" width="104" height="104" />
+        </span>
+        <p class="wake-brand" aria-hidden="true">
+          <span class="wake-name">clipsou</span>
+          <span class="wake-sub">music</span>
+        </p>
+        <span class="wake-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <p class="wake-title" id="wake-title">Réveil du serveur…</p>
+        <p class="wake-text" id="wake-text">
+          Le site se prépare. Cela prend en général moins d’une minute.
+        </p>
+        <p class="wake-elapsed" id="wake-elapsed" aria-hidden="true">0 s</p>
+        <div class="wake-actions" id="wake-actions" hidden>
+          <a class="wake-btn wake-btn-primary" id="wake-open" href="https://clipsou-music.onrender.com/">Ouvrir le site</a>
+          <button class="wake-btn" id="wake-retry" type="button">Réessayer</button>
+        </div>
+        <noscript>
+          <p class="wake-text wake-noscript">
+            JavaScript est nécessaire pour attendre le réveil du serveur.
+            <a href="https://clipsou-music.onrender.com/">Ouvrir le site directement</a>.
+          </p>
+        </noscript>
+      </div>
+    </main>
+    <script>
+      (() => {
+        // Adresse du site Clipsou Music. Le marqueur est remplacé au build par wake/build.js.
+        const SITE_URL = 'https://clipsou-music.onrender.com/';
+        const POLL_DELAY_MS = 2500; // délai entre deux vérifications
+        const REQUEST_TIMEOUT_MS = 8000; // au-delà, la vérification en cours est abandonnée
+        const SLOW_AFTER_MS = 90000; // affichage de l'aide et des boutons
+
+        const title = document.getElementById('wake-title');
+        const text = document.getElementById('wake-text');
+        const elapsedEl = document.getElementById('wake-elapsed');
+        const actions = document.getElementById('wake-actions');
+        const openLink = document.getElementById('wake-open');
+
+        let targetUrl;
+        let healthUrl;
+        try {
+          const parsed = new URL(SITE_URL);
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('protocole');
+          targetUrl = parsed.href;
+          healthUrl = new URL('/api/health', targetUrl).href;
+        } catch {
+          // Page ouverte sans avoir lancé le build : l'adresse n'est pas encore renseignée.
+          title.textContent = 'Adresse du site non configurée';
+          text.textContent =
+            'Lancez « node wake/build.js » (ou définissez CLIPSOU_SITE_URL) pour indiquer l’adresse du site.';
+          elapsedEl.hidden = true;
+          return;
+        }
+        openLink.href = targetUrl;
+
+        const startedAt = Date.now();
+        const updateElapsed = () => {
+          const seconds = Math.floor((Date.now() - startedAt) / 1000);
+          elapsedEl.textContent = seconds + ' s';
+          if (seconds * 1000 >= SLOW_AFTER_MS && actions.hidden) {
+            text.textContent =
+              'Le serveur met plus de temps que prévu. Vous pouvez patienter, réessayer ou ouvrir le site directement.';
+            actions.hidden = false;
+          }
+        };
+        updateElapsed();
+
+        document.getElementById('wake-retry').addEventListener('click', () => location.reload());
+
+        let redirecting = false;
+        let checking = false;
+        let nextCheck = 0;
+
+        async function serverIsReady() {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+          try {
+            const response = await fetch(healthUrl, {
+              mode: 'cors',
+              cache: 'no-store',
+              credentials: 'omit',
+              signal: controller.signal,
+            });
+            if (!response.ok) return false;
+            const data = await response.json();
+            return Boolean(data && data.status === 'ok');
+          } catch {
+            // Serveur encore endormi (Render renvoie sa page d'attente, sans autorisation CORS)
+            // ou réseau momentanément indisponible : une nouvelle vérification suivra.
+            return false;
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+
+        async function check() {
+          if (redirecting || checking) return;
+          checking = true;
+          const ready = await serverIsReady();
+          checking = false;
+          if (redirecting) return;
+          if (ready) {
+            redirecting = true;
+            clearTimeout(nextCheck);
+            clearInterval(elapsedTimer);
+            title.textContent = 'Serveur prêt, ouverture du site…';
+            elapsedEl.hidden = true;
+            window.location.replace(targetUrl);
+            return;
+          }
+          clearTimeout(nextCheck);
+          nextCheck = setTimeout(check, POLL_DELAY_MS);
+        }
+
+        const elapsedTimer = setInterval(updateElapsed, 1000);
+
+        // En revenant sur l'onglet, on vérifie tout de suite au lieu d'attendre le prochain délai.
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !redirecting && !checking) {
+            clearTimeout(nextCheck);
+            void check();
+          }
+        });
+
+        void check();
+      })();
+    </script>
+  </body>
+</html>
